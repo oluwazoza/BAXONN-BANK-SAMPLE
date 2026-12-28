@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BAXONN BANK - Reset password</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <h1>BAXONN BANK</h1>
+    <p class="muted">Reset your password.</p>
+
+    <form id="forgot-form">
+      <label for="email">Email</label>
+      <input id="email" type="email" required>
+      <p id="forgot-msg" class="error" hidden></p>
+      <button type="submit" class="btn">Send reset code</button>
+    </form>
+
+    <form id="reset-form" hidden>
+      <p id="reset-hint" class="muted"></p>
+      <label for="code">6-digit code</label>
+      <input id="code" type="text" inputmode="numeric" maxlength="6" required>
+      <label for="new-password">New password</label>
+      <input id="new-password" type="password" minlength="8" maxlength="200" placeholder="At least 8 characters" required>
+      <label for="confirm-password">Confirm new password</label>
+      <input id="confirm-password" type="password" minlength="8" maxlength="200" required>
+      <p id="reset-msg" class="error" hidden></p>
+      <button type="submit" class="btn">Change password</button>
+      <button type="button" id="resend" class="btn-link">Send a new code</button>
+    </form>
+
+    <p id="done" class="muted" hidden>Password changed. Taking you to log in...</p>
+    <p class="muted"><a href="index.html">Back to log in</a></p>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    async function post(url, body) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      let data = {};
+      try { data = await res.json(); } catch (e) {}
+      return { ok: res.ok, data: data };
+    }
+
+    // Asks the server to email a code. Errors are shown in the element you pass in.
+    async function requestCode(msg) {
+      const r = await post("/api/forgot", { email: $("email").value });
+      if (!r.ok) {
+        msg.textContent = r.data.error || "Could not send the code.";
+        msg.hidden = false;
+        return false;
+      }
+      msg.hidden = true;
+      $("reset-hint").textContent = r.data.demoCode
+        ? "Demo code: " + r.data.demoCode
+        : "If that email has an account, we sent a 6-digit code to it. Check your inbox and spam folder.";
+      return true;
+    }
+
+    $("forgot-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (await requestCode($("forgot-msg"))) {
+        $("forgot-form").hidden = true;
+        $("reset-form").hidden = false;
+        $("code").focus();
+      }
+    });
+
+    $("resend").addEventListener("click", () => requestCode($("reset-msg")));
+
+    $("reset-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("reset-msg");
+      if ($("new-password").value !== $("confirm-password").value) {
+        msg.textContent = "The two passwords do not match.";
+        msg.hidden = false;
+        return;
+      }
+      const r = await post("/api/reset-password", {
+        code: $("code").value,
+        password: $("new-password").value
+      });
+      if (!r.ok) {
+        msg.textContent = r.data.error || "Could not change the password.";
+        msg.hidden = false;
+        return;
+      }
+      $("reset-form").hidden = true;
+      $("done").hidden = false;
+      setTimeout(() => { window.location.href = "index.html"; }, 1500);
+    });
+  </script>
+</body>
+</html>

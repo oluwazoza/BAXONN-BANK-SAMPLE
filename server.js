@@ -255,6 +255,54 @@ app.post("/api/register-verify", (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- Forgot password: step 1 emails a code, step 2 sets the new password ----
+app.post("/api/forgot", async (req, res) => {
+  const email = String(req.body.email || "").trim().toLowerCase();
+  if (!EMAIL_PATTERN.test(email) || email.length > 120) {
+    return res.status(400).json({ error: "Enter a valid email address." });
+  }
+  if (emailEnabled() && !signupAllowed(req.ip)) {
+    return res.status(429).json({ error: "Too many attempts. Try again later." });
+  }
+  const user = db.prepare("SELECT id, name, email FROM users WHERE email = ?").get(email);
+  let demoCode;
+  if (user) {
+    const code = String(crypto.randomInt(100000, 1000000));
+    const sent = await deliverCode(user, code);
+    if (!sent.ok) return res.status(503).json({ error: sent.error });
+    req.session.reset = { userId: user.id, code: code, tries: 0, expires: Date.now() + 10 * 60 * 1000 };
+    demoCode = sent.demoCode;
+  }
+  // Same answer whether or not the email has an account.
+  res.json({ ok: true, demoCode: demoCode });
+});
+
+app.post("/api/reset-password", (req, res) => {
+  const r = req.session.reset;
+  const password = String(req.body.password || "");
+  if (!r) return res.status(400).json({ error: "Invalid or expired code. Request a new code." });
+  if (Date.now() > r.expires) {
+    delete req.session.reset;
+    return res.status(400).json({ error: "Invalid or expired code. Request a new code." });
+  }
+  if (password.length < 8 || password.length > 200) {
+    return res.status(400).json({ error: "Password must be 8 to 200 characters." });
+  }
+  r.tries += 1;
+  if (r.tries > 5) {
+    delete req.session.reset;
+    return res.status(429).json({ error: "Too many tries. Request a new code." });
+  }
+  if (String(req.body.code || "") !== r.code) {
+    return res.status(401).json({ error: "Wrong code. Try again." });
+  }
+  const salt = crypto.randomBytes(16).toString("hex");
+  db.prepare("UPDATE users SET salt = ?, password_hash = ? WHERE id = ?")
+    .run(salt, hashPassword(password, salt), r.userId);
+  delete req.session.reset;
+  res.json({ ok: true });
+});
+
 app.post("/api/login", async (req, res) => {
   const email = String(req.body.email || "").trim().toLowerCase();
   const password = String(req.body.password || "");
