@@ -9,35 +9,82 @@
 <body class="login-page">
   <main class="login-card">
     <h1>BAXONN BANK</h1>
-    <p class="muted">Create your demo account.</p>
+    <p class="muted">Create your account.</p>
+
     <form id="register-form">
       <label for="name">Full name</label>
-      <input id="name" type="text" required>
+      <input id="name" type="text" maxlength="80" required>
       <label for="email">Email</label>
       <input id="email" type="email" required>
+      <p class="muted">Use an email you can open. We will send a code to confirm it.</p>
       <label for="password">Password</label>
-      <input id="password" type="password" minlength="8" placeholder="At least 8 characters" required>
+      <input id="password" type="password" minlength="8" maxlength="200" placeholder="At least 8 characters" required>
       <p id="reg-msg" class="error" hidden></p>
-      <button type="submit" class="btn">Create account</button>
+      <button type="submit" class="btn">Send confirmation code</button>
     </form>
+
+    <form id="verify-form" hidden>
+      <p id="verify-hint" class="muted"></p>
+      <label for="verify-code">6-digit code</label>
+      <input id="verify-code" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code" required>
+      <p id="verify-msg" class="error" hidden></p>
+      <button type="submit" class="btn">Create account</button>
+      <button type="button" id="resend" class="btn-link">Send a new code</button>
+    </form>
+
     <p class="muted">Already have an account? <a href="index.html">Log in</a></p>
   </main>
+
   <script>
-    document.getElementById("register-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById("reg-msg");
-      const res = await fetch("/api/register", {
+    const $ = (id) => document.getElementById(id);
+
+    async function post(url, body) {
+      const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: document.getElementById("name").value,
-          email: document.getElementById("email").value,
-          password: document.getElementById("password").value
-        })
+        body: JSON.stringify(body)
       });
-      const data = await res.json();
-      if (!res.ok) {
-        msg.textContent = data.error;
+      let data = {};
+      try { data = await res.json(); } catch (e) {}
+      return { ok: res.ok, data: data };
+    }
+
+    // Asks the server to email a code. Errors are shown in the element you pass in.
+    async function requestCode(msg) {
+      const r = await post("/api/register", {
+        name: $("name").value,
+        email: $("email").value,
+        password: $("password").value
+      });
+      if (!r.ok) {
+        msg.textContent = r.data.error || "Could not send the code.";
+        msg.hidden = false;
+        return false;
+      }
+      msg.hidden = true;
+      $("verify-hint").textContent = r.data.demoCode
+        ? "Demo code: " + r.data.demoCode
+        : "We sent a 6-digit code to " + $("email").value + ". Check your inbox and spam folder.";
+      return true;
+    }
+
+    $("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (await requestCode($("reg-msg"))) {
+        $("register-form").hidden = true;
+        $("verify-form").hidden = false;
+        $("verify-code").focus();
+      }
+    });
+
+    $("resend").addEventListener("click", () => requestCode($("verify-msg")));
+
+    $("verify-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("verify-msg");
+      const r = await post("/api/register-verify", { code: $("verify-code").value });
+      if (!r.ok) {
+        msg.textContent = r.data.error || "Wrong code. Try again.";
         msg.hidden = false;
         return;
       }

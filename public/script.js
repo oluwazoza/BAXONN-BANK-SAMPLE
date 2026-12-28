@@ -23,7 +23,9 @@ if (loginForm) {
         return;
       }
       error.hidden = true;
-      document.getElementById("login-code-hint").textContent = "Demo code: " + data.demoCode;
+            document.getElementById("login-code-hint").textContent = data.demoCode
+        ? "Demo code: " + data.demoCode
+        : "We sent a 6-digit code to your email. Check your inbox and spam folder.";
       loginModal.hidden = false;
       document.getElementById("login-code").focus();
     } catch (err) {
@@ -139,11 +141,30 @@ if (transferForm) {
   const codeInput = document.getElementById("code-input");
   let pendingAction = null; // a function that gets the typed code and returns an error message or null
 
+    function showNotice(text) {
+    let n = document.getElementById("notice");
+    if (!n) {
+      n = document.createElement("p");
+      n.id = "notice";
+      n.className = "error";
+      n.style.textAlign = "center";
+      document.querySelector(".dashboard").prepend(n);
+    }
+    n.textContent = text;
+  }
+
   async function askForCode(action) {
     const r = await api("/api/action-code", {});
-    if (!r.ok) return;
+    if (!r.ok) {
+      showNotice(r.data.error || "Could not send the code.");
+      return;
+    }
     const hint = document.getElementById("code-hint");
-    if (hint) hint.textContent = "Demo code: " + r.data.demoCode;
+    if (hint) {
+      hint.textContent = r.data.demoCode
+        ? "Demo code: " + r.data.demoCode
+        : "We sent a 6-digit code to your email.";
+    }
     pendingAction = action;
     codeModal.hidden = false;
     codeInput.focus();
