@@ -17,7 +17,7 @@ app.set("trust proxy", 1);
 const server = http.createServer(app);
 const io = new Server(server);
 const PORT = process.env.PORT || 3000;
-const ROUTING_NUMBER = "123456789";
+const ROUTING_NUMBER = "121000358";
 
 // Stock prices live on the server so the browser can't change them.
 // Keep these the same as the prices in your dashboard dropdown.
@@ -36,7 +36,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
   salt TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   account_number TEXT NOT NULL UNIQUE,
-  balance_cents INTEGER NOT NULL DEFAULT 500000
+  balance_cents INTEGER NOT NULL DEFAULT 25000075
 )`);
 db.exec(`CREATE TABLE IF NOT EXISTS transactions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -246,7 +246,7 @@ app.post("/api/register-verify", (req, res) => {
       "INSERT INTO users (name, email, salt, password_hash, account_number) VALUES (?, ?, ?, ?, ?)"
     ).run(s.name, s.email, s.salt, s.hash, newAccountNumber());
     db.prepare("INSERT INTO transactions (user_id, label, amount_cents) VALUES (?, ?, ?)")
-      .run(Number(info.lastInsertRowid), "Opening deposit", 500000);
+      .run(Number(info.lastInsertRowid), "Opening deposit", 25000075);
   } catch (err) {
     delete req.session.signup;
     return res.status(400).json({ error: "That email is already registered." });
